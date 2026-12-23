@@ -14,6 +14,19 @@ from .serializers import (
 )
 
 
+# Les contours des zones (geom, geom_simple) sont très lourds : on ne les charge jamais
+# quand on n'a besoin que du nom de la région, du département ou de l'arrondissement.
+AREA_GEOMS = ("geom", "geom_simple")
+FACILITY_RELATIONS = ("region", "department", "arrondissement")
+
+
+def light_facilities():
+    """Structures avec le nom de leurs zones, sans charger les contours des zones (économie de mémoire)."""
+    return HealthFacility.objects.select_related(*FACILITY_RELATIONS).defer(
+        *[f"{rel}__{g}" for rel in FACILITY_RELATIONS for g in AREA_GEOMS]
+    )
+
+
 def filter_facilities(qs, params):
     """Filtres communs : ?region= &department= &arrondissement= &type= &sector= &q="""
     if params.get("region"):
@@ -38,13 +51,13 @@ class FacilityListView(generics.ListAPIView):
     serializer_class = HealthFacilitySerializer
 
     def get_queryset(self):
-        qs = HealthFacility.objects.select_related("region", "department", "arrondissement")
+        qs = light_facilities()
         return filter_facilities(qs, self.request.query_params)
 
 
 class FacilityDetailView(generics.RetrieveAPIView):
     serializer_class = HealthFacilitySerializer
-    queryset = HealthFacility.objects.select_related("region", "department", "arrondissement")
+    queryset = light_facilities()
 
 
 class AdminAreaListView(generics.ListAPIView):
@@ -59,7 +72,11 @@ class AdminAreaListView(generics.ListAPIView):
 
     def get_queryset(self):
         params = self.request.query_params
-        qs = AdminArea.objects.select_related("parent__parent")
+        # Seul le contour simplifié est envoyé : on ne charge ni le contour complet de la zone,
+        # ni ceux de ses zones parentes (dont on n'utilise que le nom)
+        qs = AdminArea.objects.select_related("parent__parent").defer(
+            "geom", "parent__geom", "parent__geom_simple", "parent__parent__geom", "parent__parent__geom_simple",
+        )
         if params.get("id"):
             area = qs.filter(id=params["id"]).first()
             level = area.level if area else 1
@@ -114,7 +131,7 @@ class NearbyFacilityView(generics.ListAPIView):
             raise ValidationError("Paramètres attendus : lat, lng (et optionnellement radius en km, limit).")
 
         here = Point(lng, lat, srid=4326)
-        qs = HealthFacility.objects.select_related("region", "department", "arrondissement")
+        qs = light_facilities()
         qs = filter_facilities(qs, params)
         return (
             qs

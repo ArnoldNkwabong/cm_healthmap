@@ -84,17 +84,36 @@ def fields_from_tags(tags):
 
 
 def assign_admin_areas():
-    """Rattache toutes les structures à leur région et département (jointure spatiale)."""
-    HealthFacility.objects.update(region=None, department=None, arrondissement=None)
-    for level, field in ((1, "region"), (2, "department"), (3, "arrondissement")):
-        for area in AdminArea.objects.filter(level=level):
-            HealthFacility.objects.filter(geom__within=area.geom).update(**{field: area})
+    """
+    Rattache toutes les structures à leur région, département et arrondissement.
+    Trois requêtes SQL seulement (jointure spatiale côté PostGIS) : rapide même sur une base distante.
+    """
+    from django.db import connection
+
+    facilities = HealthFacility._meta.db_table
+    areas = AdminArea._meta.db_table
+    with connection.cursor() as cursor:
+        cursor.execute(f"UPDATE {facilities} SET region_id = NULL, department_id = NULL, arrondissement_id = NULL")
+        for level, column in ((1, "region_id"), (2, "department_id"), (3, "arrondissement_id")):
+            cursor.execute(
+                f"UPDATE {facilities} AS f SET {column} = a.id FROM {areas} AS a "
+                f"WHERE a.level = %s AND ST_Within(f.geom, a.geom)",
+                [level],
+            )
 
 
 def link_parents(level):
-    """Rattache chaque zone du niveau donné à la zone parente qui la contient (niveau - 1)."""
-    if level <= 1:
+    """Rattache chaque zone du niveau donné à la zone parente qui la contient (niveau - 1), en une requête."""
+    if level <= 1 or level > 3:
         return
-    for area in AdminArea.objects.filter(level=level):
-        area.parent = AdminArea.objects.filter(level=level - 1, geom__contains=area.geom.point_on_surface).first()
-        area.save(update_fields=["parent"])
+    from django.db import connection
+
+    areas = AdminArea._meta.db_table
+    with connection.cursor() as cursor:
+        cursor.execute(f"UPDATE {areas} SET parent_id = NULL WHERE level = %s", [level])
+        cursor.execute(
+            f"UPDATE {areas} AS child SET parent_id = parent.id FROM {areas} AS parent "
+            f"WHERE child.level = %s AND parent.level = %s "
+            f"AND ST_Contains(parent.geom, ST_PointOnSurface(child.geom))",
+            [level, level - 1],
+        )
