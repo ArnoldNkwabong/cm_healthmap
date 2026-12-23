@@ -291,7 +291,7 @@ function fitPadding() {
   const sidebar = mobile || document.body.classList.contains("collapsed") ? 30 : $("sidebar").offsetWidth + 40;
   const right = mobile ? 20 : $("right-col").offsetWidth + 30;
   return mobile
-    ? { paddingTopLeft: [20, 80], paddingBottomRight: [20, window.innerHeight * 0.46 + 20] }
+    ? { paddingTopLeft: [20, 110], paddingBottomRight: [20, sheetHeight() + 20] }
     : { paddingTopLeft: [sidebar, 80], paddingBottomRight: [right, 40] };
 }
 
@@ -624,8 +624,15 @@ function openFacility(f, from) {
   showView("facility");
 
   if (highlight) map.removeLayer(highlight);
-  highlight = L.circleMarker([lat, lng], { radius: 14, color: "#2dd4bf", weight: 3, fill: false, interactive: false }).addTo(map);
-  map.flyTo([lat, lng], Math.max(map.getZoom(), 15), { duration: 0.8 });
+  highlight = L.circleMarker([lat, lng], { radius: 23, color: "#2dd4bf", weight: 3, fill: false, interactive: false }).addTo(map);
+  flyToVisible([lat, lng], Math.max(map.getZoom(), 15));
+}
+
+// Centre un point dans la partie visible de la carte (au-dessus du tiroir sur mobile)
+function flyToVisible(latlng, zoom) {
+  const offset = isMobile() ? sheetTargetHeight() / 2 : 0;
+  const target = offset ? map.unproject(map.project(latlng, zoom).add([0, offset]), zoom) : latlng;
+  map.flyTo(target, zoom, { duration: 0.8 });
 }
 
 function closeFacility(view = "area") {
@@ -638,6 +645,14 @@ $("back").addEventListener("click", () => closeFacility(state.prevView || "area"
 
 function showView(name) {
   state.view = name;
+  if (name !== "area" && typeof isMobile === "function" && isMobile()) {
+    sheetAtLeast("half");   // mobile : une fiche ou une liste doit être visible
+    // on fait défiler le tiroir jusqu'au début de la vue affichée
+    requestAnimationFrame(() => {
+      const view = $(`${name}-view`);
+      $("sidebar").scrollTo({ top: Math.max(0, view.offsetTop - 30), behavior: "smooth" });
+    });
+  }
   ["area", "nearby", "facility", "report"].forEach((v) => { $(`${v}-view`).hidden = v !== name; });
 }
 
@@ -728,6 +743,7 @@ function locate() {
 
 function askToPick(reason) {
   state.picking = true;
+  setSheet("peek");
   map.getContainer().classList.add("picking");
   showView(state.pendingRoute ? "facility" : "nearby");
   const msg = `${reason} Cliquez sur la carte pour indiquer où vous êtes.`;
@@ -865,6 +881,7 @@ async function routeTo(f) {
     if (state.facility !== f) return; // l'utilisateur a ouvert une autre fiche entre-temps
     const route = data.routes[0];
     routeLayer.addData(route.geometry);
+    setSheet("half");
     map.fitBounds(routeLayer.getBounds().extend([state.me.lat, state.me.lng]), { ...fitPadding(), maxZoom: 17 });
     const steps = route.legs.flatMap((leg) => leg.steps);
     out.innerHTML = `
@@ -930,6 +947,7 @@ function placeReportMarker(latlng) {
   map.getContainer().classList.remove("picking");
   state.report.latlng = latlng;
   $("report-error").hidden = true;
+  setSheet("half");
   removeReportMarker();
   reportMarker = L.marker(latlng, {
     draggable: true,
@@ -960,6 +978,7 @@ $("report-cancel").addEventListener("click", closeReport);
 $("report-back").addEventListener("click", closeReport);
 $("report-pick").addEventListener("click", () => {
   state.reportPicking = true;
+  setSheet("peek");
   map.getContainer().classList.add("picking");
   $("report-place-status").textContent = "Cliquez sur la carte à l'emplacement de la structure.";
 });
@@ -1010,5 +1029,99 @@ $("report-form").addEventListener("submit", async (e) => {
     $("report-submit").disabled = false;
   }
 });
+
+// ---------------------------------------------------------------- tiroir mobile (panneau en bas de l'écran)
+const mobileQuery = window.matchMedia("(max-width: 760px)");
+const SHEET_ORDER = ["peek", "half", "full"];
+const isMobile = () => mobileQuery.matches;
+
+function sheetHeights() {
+  const h = window.innerHeight;
+  // « réduit » : poignée + titre + recherche + bouton « autour de moi »
+  const btn = $("locate-btn");
+  const peek = Math.min(btn.offsetTop + btn.offsetHeight + 14, h * 0.4);
+  return { peek, half: Math.round(h * 0.52), full: Math.round(h * 0.9) };
+}
+function sheetTargetHeight() {
+  return isMobile() ? sheetHeights()[$("sidebar").dataset.sheet || "peek"] : 0;
+}
+function sheetHeight() {
+  return isMobile() ? $("sidebar").getBoundingClientRect().height : 0;
+}
+function applySheetHeight(px) {
+  document.documentElement.style.setProperty("--sheet-h", `${Math.round(px)}px`);
+}
+function setSheet(stateName) {
+  if (!isMobile()) return;
+  $("sidebar").dataset.sheet = stateName;
+  applySheetHeight(sheetHeights()[stateName]);
+  if (stateName === "peek") $("sidebar").scrollTop = 0;
+}
+function sheetAtLeast(stateName) {
+  if (!isMobile()) return;
+  const current = $("sidebar").dataset.sheet || "peek";
+  if (SHEET_ORDER.indexOf(current) < SHEET_ORDER.indexOf(stateName)) setSheet(stateName);
+}
+
+// Glisser la poignée (ou le haut du tiroir) avec le doigt
+(() => {
+  const handle = $("sheet-handle");
+  const sidebar = $("sidebar");
+  let startY = 0, startH = 0, moved = false, dragging = false;
+
+  handle.addEventListener("pointerdown", (e) => {
+    if (!isMobile()) return;
+    dragging = true; moved = false;
+    startY = e.clientY;
+    startH = sidebar.getBoundingClientRect().height;
+    sidebar.classList.add("dragging");
+    document.body.classList.add("sheet-moving");
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dy = startY - e.clientY;
+    if (Math.abs(dy) > 4) moved = true;
+    const { peek, full } = sheetHeights();
+    applySheetHeight(Math.max(peek * 0.8, Math.min(full, startH + dy)));
+  });
+  const end = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    sidebar.classList.remove("dragging");
+    document.body.classList.remove("sheet-moving");
+    const current = sidebar.dataset.sheet || "peek";
+    if (!moved) {   // simple toucher : on passe à la hauteur suivante
+      const next = SHEET_ORDER[(SHEET_ORDER.indexOf(current) + 1) % SHEET_ORDER.length];
+      return setSheet(next);
+    }
+    // On s'arrête sur la hauteur la plus proche (avec un petit bonus pour la direction du geste)
+    const h = sidebar.getBoundingClientRect().height + (startY - e.clientY > 0 ? 40 : -40);
+    const heights = sheetHeights();
+    const nearest = SHEET_ORDER.reduce((a, b) => (Math.abs(heights[b] - h) < Math.abs(heights[a] - h) ? b : a));
+    setSheet(nearest);
+  };
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
+  handle.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      const current = sidebar.dataset.sheet || "peek";
+      setSheet(SHEET_ORDER[(SHEET_ORDER.indexOf(current) + 1) % SHEET_ORDER.length]);
+    }
+  });
+})();
+
+// Taper une recherche : plein écran pour voir les résultats au-dessus du clavier
+$("search").addEventListener("focus", () => sheetAtLeast("full"));
+
+// Passage mobile ⇄ ordinateur, rotation de l'écran
+function onLayoutChange() {
+  if (isMobile()) setSheet($("sidebar").dataset.sheet || "peek");
+  else document.documentElement.style.removeProperty("--sheet-h");
+}
+mobileQuery.addEventListener("change", onLayoutChange);
+window.addEventListener("resize", () => { if (isMobile()) setSheet($("sidebar").dataset.sheet || "peek"); });
+onLayoutChange();
 
 loadScope();

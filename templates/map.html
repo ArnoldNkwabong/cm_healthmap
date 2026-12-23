@@ -3,18 +3,19 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>HealthMap Cameroun — Carte des structures de santé</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=13">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=14">
 </head>
 <body>
   <div id="map"></div>
 
   <!-- Panneau latéral -->
-  <aside id="sidebar">
+  <aside id="sidebar" data-sheet="peek">
+    <div class="sheet-handle" id="sheet-handle" role="button" tabindex="0" aria-label="Agrandir ou réduire le panneau"></div>
     <header class="brand">
       <span class="brand-mark">+</span>
       <span class="brand-name">HealthMap</span>
@@ -176,6 +177,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="{% static 'js/app.js' %}?v=17" charset="utf-8"></script>
+  <script src="{% static 'js/app.js' %}?v=18" charset="utf-8"></script>
 </body>
 </html>

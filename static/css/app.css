@@ -147,12 +147,6 @@ body.collapsed #mode-tabs { left: 36px; }
 #loading[hidden] { display: none; }
 
 /* ---------- Mobile ---------- */
-@media (max-width: 760px) {
-  :root { --sidebar: calc(100vw - 24px); }
-  #sidebar { top: auto; height: 46vh; }
-  #toggle-sidebar { display: none; }
-  #mode-tabs { left: 12px; }
-}
 
 /* Boutons de zoom en haut à droite, alignés sur les onglets */
 .leaflet-top.leaflet-right .leaflet-control-zoom { margin: 12px 12px 0 0; }
@@ -261,10 +255,6 @@ label.radius select {
 .legend-icon.small { width: 18px; height: 18px; }
 #areas-panel .area-list .swatch { width: 10px; height: 10px; border-radius: 50%; }
 
-@media (max-width: 760px) {
-  #right-col { top: auto; bottom: calc(46vh + 24px); width: auto; left: auto; }
-  #areas-panel { display: none; }
-}
 
 /* ---------- Icônes par type de structure ---------- */
 .fac-icon { background: none; border: 0; }
@@ -322,9 +312,6 @@ label.radius select {
 .leaflet-bottom.leaflet-left { left: calc(var(--sidebar) + 44px); transition: left .25s ease; }
 .leaflet-bottom.leaflet-left .leaflet-control { margin-bottom: 24px; }
 body.collapsed .leaflet-bottom.leaflet-left { left: 36px; }
-@media (max-width: 760px) {
-  .leaflet-bottom.leaflet-left { left: 0; bottom: 46vh; }
-}
 
 /* ---------- Tuiles « Dans la zone affichée » ---------- */
 .type-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -365,3 +352,85 @@ body.collapsed .leaflet-bottom.leaflet-left { left: 36px; }
 .basemap-menu button:hover { color: var(--text); background: var(--panel-2); }
 .basemap-menu button.active { border-color: var(--accent); color: var(--text); }
 .basemap-menu img { width: 100%; height: 64px; object-fit: cover; border-radius: 6px; background: var(--panel-2); display: block; }
+
+/* ---------- Poignée du tiroir (visible seulement sur mobile) ---------- */
+.sheet-handle { display: none; }
+
+/* ======================================================================
+   VERSION MOBILE (écrans de 760 px de large ou moins)
+   ====================================================================== */
+@media (max-width: 760px) {
+  :root { --sheet-h: 200px; }
+  html, body { height: 100dvh; overflow: hidden; }
+
+  /* Panneau → tiroir en bas de l'écran */
+  #sidebar {
+    top: auto; left: 0; right: 0; bottom: 0; width: auto;
+    height: var(--sheet-h); max-height: 92dvh;
+    border-radius: 18px 18px 0 0; border-bottom: 0;
+    padding: 0 14px calc(14px + env(safe-area-inset-bottom));
+    gap: 10px; transform: none !important;
+    transition: height .28s cubic-bezier(.2, .8, .2, 1);
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, .45);
+    overscroll-behavior: contain;
+  }
+  #sidebar.dragging { transition: none; }
+  .sheet-handle {
+    display: block; position: sticky; top: 0; z-index: 3; flex: none;
+    height: 26px; margin: 0 -14px; background: var(--panel); cursor: grab; touch-action: none;
+  }
+  .sheet-handle::before {
+    content: ""; position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+    width: 44px; height: 5px; border-radius: 3px; background: #4a5263;
+  }
+  #toggle-sidebar { display: none; }
+  .brand { font-size: 18px; }
+  .brand-mark { width: 26px; height: 26px; }
+  #breadcrumb { font-size: 19px; }
+  .kpi-row strong { font-size: 24px; }
+  #search { font-size: 16px; }   /* 16 px minimum : évite le zoom automatique d'iOS */
+  .field input, .field select, .field textarea { font-size: 16px; }
+
+  /* Onglets des modes : une ligne défilante en haut */
+  #mode-tabs { top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; scrollbar-width: none; }
+  #mode-tabs::-webkit-scrollbar { display: none; }
+  #mode-tabs button { padding: 8px 12px; font-size: 14px; }
+
+  /* Légende → rangée de pastilles (icône + nombre) sous les onglets */
+  #right-col {
+    top: calc(56px + env(safe-area-inset-top)); left: 8px; right: 8px; bottom: auto; width: auto;
+    display: block;
+  }
+  #areas-panel { display: none; }
+  #legend { padding: 0; background: transparent; border: 0; box-shadow: none; }
+  #legend h3 { display: none; }
+  #legend ul { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  #legend ul::-webkit-scrollbar { display: none; }
+  #legend li { flex: none; }
+  #legend label {
+    display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; font-size: 13px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+  }
+  #legend label input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #legend label > span:not(.legend-icon) { display: none; }   /* nom du type masqué */
+  #legend label b { color: var(--text); font-size: 13px; }
+  #legend label:has(input:not(:checked)) { opacity: .4; }
+  #legend .legend-icon { width: 24px; height: 24px; }
+
+  #mode-note { top: calc(100px + env(safe-area-inset-top)); left: 8px; right: 8px; max-width: none; font-size: 12.5px; }
+
+  /* Contrôles de la carte */
+  .leaflet-control-zoom { display: none; }           /* zoom avec deux doigts */
+  .leaflet-top.leaflet-right { top: calc(96px + env(safe-area-inset-top)); }
+  .leaflet-bottom.leaflet-left {
+    left: 0; bottom: var(--sheet-h); transition: bottom .28s cubic-bezier(.2, .8, .2, 1);
+  }
+  .leaflet-bottom.leaflet-left .leaflet-control { margin-bottom: 10px; }
+  .leaflet-bottom.leaflet-right { bottom: var(--sheet-h); }
+  .leaflet-control-attribution { font-size: 10px; max-width: 60vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.sheet-moving .leaflet-bottom { transition: none; }
+  .basemap-menu { grid-template-columns: repeat(2, 92px); }
+  .basemap-menu img { height: 56px; }
+
+  #loading { bottom: calc(var(--sheet-h) + 12px); }
+}
