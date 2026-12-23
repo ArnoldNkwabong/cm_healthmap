@@ -1,0 +1,17 @@
+# Configuration Render (« Blueprint ») : crée le service web à partir de ce dépôt GitHub.
+# La base de données est chez Neon (gratuite, avec PostGIS) : son adresse se colle dans DATABASE_URL.
+services:
+  - type: web
+    name: healthmap-cameroun
+    runtime: docker
+    plan: free
+    region: frankfurt
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false          # à renseigner dans le tableau de bord Render (adresse Neon)
+      - key: WEB_CONCURRENCY
+        value: "2"

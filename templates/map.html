@@ -1,0 +1,181 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>HealthMap Cameroun — Carte des structures de santé</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=13">
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Panneau latéral -->
+  <aside id="sidebar">
+    <header class="brand">
+      <span class="brand-mark">+</span>
+      <span class="brand-name">HealthMap</span>
+    </header>
+
+    <div class="search">
+      <input id="search" type="search" placeholder="Rechercher une structure…" autocomplete="off">
+      <ul id="search-results" hidden></ul>
+    </div>
+
+    <button id="locate-btn" class="primary-btn">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+      Trouver les structures autour de moi
+    </button>
+
+    <nav id="breadcrumb" aria-label="Fil d'Ariane"></nav>
+
+    <!-- Vue zone : statistiques -->
+    <section id="area-view">
+      <div class="card">
+        <h2>Structures de santé</h2>
+        <div class="kpi-row">
+          <div><strong id="kpi-total">–</strong><span>structures cartographiées</span></div>
+        </div>
+        <div class="kpi-row two">
+          <div><strong id="kpi-hospitals">–</strong><span>hôpitaux</span></div>
+          <div><strong id="kpi-emergency">–</strong><span>avec urgences</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Dans la zone affichée</h3>
+        <div id="type-tiles" class="type-tiles"></div>
+      </div>
+
+    </section>
+
+    <!-- Vue « Autour de moi » -->
+    <section id="nearby-view" hidden>
+      <button id="nearby-close" class="link-btn">← Retour aux statistiques</button>
+      <div class="card">
+        <h2>Autour de moi</h2>
+        <label class="radius">Rayon de recherche
+          <select id="nearby-radius">
+            <option value="2">2 km</option>
+            <option value="5" selected>5 km</option>
+            <option value="10">10 km</option>
+            <option value="20">20 km</option>
+            <option value="50">50 km</option>
+          </select>
+        </label>
+        <p id="nearby-status" class="muted"></p>
+        <ul id="nearby-list" class="nearby-list"></ul>
+      </div>
+    </section>
+
+    <!-- Vue structure : fiche détaillée -->
+    <section id="facility-view" hidden>
+      <button id="back" class="link-btn">← Retour</button>
+      <div class="card" id="facility-card"></div>
+    </section>
+
+    <!-- Vue signalement -->
+    <section id="report-view" hidden>
+      <button id="report-cancel" class="link-btn">← Annuler</button>
+      <div class="card">
+        <h2 id="report-title">Signaler une erreur</h2>
+        <p id="report-target" class="muted"></p>
+        <form id="report-form" novalidate>
+          <label class="field" id="f-kind">Problème
+            <select name="kind">
+              <option value="wrong_info">Informations incorrectes (nom, type, contact…)</option>
+              <option value="wrong_location">Mauvais emplacement sur la carte</option>
+              <option value="closed">Structure fermée / n'existe plus</option>
+              <option value="duplicate">Doublon d'une autre structure</option>
+              <option value="other">Autre</option>
+            </select>
+          </label>
+          <label class="field" id="f-name">Nom de la structure *
+            <input name="name" maxlength="255" autocomplete="off">
+          </label>
+          <label class="field" id="f-type">Type
+            <select name="facility_type">
+              <option value="hospital">Hôpital</option>
+              <option value="health_centre">Centre de santé</option>
+              <option value="clinic">Clinique / cabinet</option>
+              <option value="pharmacy">Pharmacie</option>
+              <option value="laboratory">Laboratoire</option>
+              <option value="dentist">Dentiste</option>
+              <option value="other">Autre</option>
+            </select>
+          </label>
+          <div class="field" id="f-place">Emplacement *
+            <button type="button" id="report-pick" class="secondary-btn">Placer sur la carte</button>
+            <small id="report-place-status" class="muted"></small>
+          </div>
+          <label class="field">Détails <span id="f-message-req">*</span>
+            <textarea name="message" rows="4" maxlength="2000"></textarea>
+          </label>
+          <label class="field">Votre contact (facultatif)
+            <input name="contact" maxlength="150" placeholder="Téléphone ou e-mail, si nous avons une question">
+          </label>
+          <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <p id="report-error" class="form-error" hidden></p>
+          <button type="submit" class="primary-btn" id="report-submit">Envoyer le signalement</button>
+        </form>
+        <div id="report-done" hidden>
+          <p><strong>Merci !</strong> Votre signalement a bien été envoyé. Il sera vérifié par un administrateur avant toute modification de la carte.</p>
+          <button type="button" id="report-back" class="secondary-btn">Retour à la carte</button>
+        </div>
+      </div>
+    </section>
+
+    <button id="report-missing" class="report-cta">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><path d="M12 6.5v5M9.5 9h5"/></svg>
+      <span><b>Une structure manque sur la carte ?</b><small>Signalez-la en quelques secondes</small></span>
+    </button>
+
+    <footer class="sources">
+      Données : © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+    </footer>
+  </aside>
+  <button id="toggle-sidebar" title="Masquer le panneau">‹</button>
+
+  <!-- Modes d'analyse -->
+  <div id="mode-tabs" role="tablist">
+    <button data-mode="points" class="active">Structures</button>
+    <button data-mode="coverage">Couverture 5 km</button>
+    <button data-mode="density">Densité</button>
+    <button data-mode="emergency">Urgences</button>
+  </div>
+  <p id="mode-note" hidden></p>
+
+  <!-- Colonne de droite : limites administratives + légende -->
+  <div id="right-col">
+    <section id="areas-panel" class="card">
+      <h3>Limites administratives</h3>
+      <div class="level-switch" role="group" aria-label="Niveau affiché">
+        <button data-level="1">Régions</button>
+        <button data-level="2">Départements</button>
+        <button data-level="3">Arrondissements</button>
+      </div>
+      <input id="area-filter" type="search" placeholder="Filtrer la liste…" autocomplete="off">
+      <p id="areas-title" class="panel-sub"></p>
+      <ul id="area-list" class="area-list"></ul>
+      <p id="no-areas" class="muted" hidden>
+        Aucune limite administrative importée. Lance <code>import_boundaries</code> (voir README).
+      </p>
+    </section>
+
+    <!-- Légende par type -->
+    <div id="legend" class="card">
+      <h3>Type de structure</h3>
+      <ul id="legend-items"></ul>
+    </div>
+  </div>
+
+  <div id="loading">Chargement…</div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="{% static 'js/app.js' %}?v=17" charset="utf-8"></script>
+</body>
+</html>

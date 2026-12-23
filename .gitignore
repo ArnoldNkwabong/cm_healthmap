@@ -1,0 +1,24 @@
+# Secrets : ne jamais publier
+.env
+
+# Environnements Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Fichiers générés
+staticfiles/
+
+# Données téléchargées (trop lourdes pour GitHub ; voir le README pour les retélécharger)
+data/**
+!data/exemple_yaounde6_sante.geojson
+
+# Archives et éditeurs
+*.zip
+*.7z
+*.rar
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,4 @@
+# Scripts et fichiers Docker toujours en fins de ligne Linux (LF), même depuis Windows
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yaml text eol=lf
