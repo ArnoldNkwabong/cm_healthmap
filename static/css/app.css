@@ -420,13 +420,13 @@ body.collapsed .leaflet-bottom.leaflet-left { left: 36px; }
   #mode-note { top: calc(100px + env(safe-area-inset-top)); left: 8px; right: 8px; max-width: none; font-size: 12.5px; }
 
   /* Contrôles de la carte */
-  .leaflet-control-zoom { display: none; }           /* zoom avec deux doigts */
+  .leaflet-bottom.leaflet-right .leaflet-control-zoom { margin: 0 10px 10px 0; }   /* zoom en bas à droite */
   .leaflet-top.leaflet-right { top: calc(96px + env(safe-area-inset-top)); }
   .leaflet-bottom.leaflet-left {
     left: 0; bottom: var(--sheet-h); transition: bottom .28s cubic-bezier(.2, .8, .2, 1);
   }
   .leaflet-bottom.leaflet-left .leaflet-control { margin-bottom: 10px; }
-  .leaflet-bottom.leaflet-right { bottom: var(--sheet-h); }
+  .leaflet-bottom.leaflet-right { bottom: var(--sheet-h); transition: bottom .28s cubic-bezier(.2, .8, .2, 1); }
   .leaflet-control-attribution { font-size: 10px; max-width: 60vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.sheet-moving .leaflet-bottom { transition: none; }
   .basemap-menu { grid-template-columns: repeat(2, 92px); }

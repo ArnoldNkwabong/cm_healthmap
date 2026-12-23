@@ -78,7 +78,7 @@ const isVisible = (f) => matchesMode(f) && state.types.has(typeGroup(f));
 
 // ---------------------------------------------------------------- carte
 const map = L.map("map", { zoomControl: false, preferCanvas: true, minZoom: 5 }).setView(CAMEROON.center, CAMEROON.zoom);
-L.control.zoom({ position: "topright" }).addTo(map);
+const zoomControl = L.control.zoom({ position: "topright" }).addTo(map);
 
 // Bouton « Vue nationale » : retour au Cameroun entier
 const HomeControl = L.Control.extend({
@@ -95,7 +95,7 @@ const HomeControl = L.Control.extend({
     return bar;
   },
 });
-new HomeControl().addTo(map);
+const homeControl = new HomeControl().addTo(map);
 
 function goHome() {
   if (typeof closeFacility === "function") closeFacility();
@@ -1117,8 +1117,14 @@ $("search").addEventListener("focus", () => sheetAtLeast("full"));
 
 // Passage mobile ⇄ ordinateur, rotation de l'écran
 function onLayoutChange() {
-  if (isMobile()) setSheet($("sidebar").dataset.sheet || "peek");
-  else document.documentElement.style.removeProperty("--sheet-h");
+  if (isMobile()) {
+    setSheet($("sidebar").dataset.sheet || "peek");
+    zoomControl.setPosition("bottomright");   // mobile : zoom en bas à droite, au-dessus du tiroir
+  } else {
+    document.documentElement.style.removeProperty("--sheet-h");
+    zoomControl.setPosition("topright");      // ordinateur : zoom puis maison, en haut à droite
+    homeControl.setPosition("topright");
+  }
 }
 mobileQuery.addEventListener("change", onLayoutChange);
 window.addEventListener("resize", () => { if (isMobile()) setSheet($("sidebar").dataset.sheet || "peek"); });
